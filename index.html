@@ -5,111 +5,181 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Neuroevolution Playground — NEAT: Flappy, Snake &amp; Car</title>
     <meta name="description" content="Agen Flappy, Snake, dan mobil balap belajar sendiri dengan NEAT (NeuroEvolution of Augmenting Topologies). Tanpa dataset, langsung di browser." />
-    <meta name="theme-color" content="#0b1017" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧬%3C/text%3E%3C/svg%3E" />
+    <meta name="theme-color" content="#1E2321" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060B08'/%3E%3Cg stroke='%235CF29A' stroke-width='2' fill='none'%3E%3Cpath d='M8 16L16 9M8 16L16 23M16 9L24 16M16 23L24 16'/%3E%3Ccircle cx='8' cy='16' r='2.5' fill='%23060B08'/%3E%3Ccircle cx='16' cy='9' r='2.5' fill='%23060B08'/%3E%3Ccircle cx='16' cy='23' r='2.5' fill='%23060B08'/%3E%3C/g%3E%3Ccircle cx='24' cy='16' r='3' fill='%23FFB347'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75,400;75,600;100,300;100,400;100,500&amp;display=swap" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body data-game="flappy">
+    <!-- Sprite ikon: satu set garis 1.75px, ujung membulat, mengikuti currentColor -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="i-logo" viewBox="0 0 24 24">
+          <path d="M5 12l7-6M5 12l7 6M12 6l7 6M12 18l7-6" />
+          <circle cx="5" cy="12" r="2" fill="#060B08" /><circle cx="12" cy="6" r="2" fill="#060B08" /><circle cx="12" cy="18" r="2" fill="#060B08" />
+          <circle cx="19" cy="12" r="2.4" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-bird" viewBox="0 0 24 24">
+          <circle cx="11" cy="12" r="6.5" /><path d="M17.5 11.5h3.5l-3 2.5" /><path d="M6.5 13c1.6-1.8 3.6-1.8 5.2 0" />
+          <circle cx="13.6" cy="9.6" r="0.9" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-snake" viewBox="0 0 24 24">
+          <path d="M3.5 18.5H13a3.25 3.25 0 0 0 0-6.5H9.5a3.25 3.25 0 0 1 0-6.5H17" /><circle cx="19" cy="5.5" r="2" />
+        </symbol>
+        <symbol id="i-car" viewBox="0 0 24 24">
+          <rect x="7" y="3" width="10" height="18" rx="3" /><path d="M9.5 8.5h5M9.5 16h5M4.5 6v3.5M19.5 6v3.5M4.5 14.5V18M19.5 14.5V18" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" /></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.5" /></symbol>
+        <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3L5.5 13.5h6l-1 7.5 8-10.5h-6z" /></symbol>
+        <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0" /><path d="M12 16l3.5-4.5" /><path d="M4 20h16" /></symbol>
+        <symbol id="i-sliders" viewBox="0 0 24 24">
+          <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" />
+        </symbol>
+        <symbol id="i-genome" viewBox="0 0 24 24">
+          <path d="M7 3c0 6 10 6 10 12s-10 3-10 6M17 3c0 6-10 6-10 12s10 3 10 6" /><path d="M8.5 7h7M8.5 17h7" />
+        </symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z" /><path d="M8 4v5h7V4M8 20v-6h8v6" /></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5h6l2 2h10V19H3z" /><path d="M3 11h18" /></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 20V9M7 13.5l5-5 5 5M5 4h14" /></symbol>
+        <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4.5 4v4.5H9" /></symbol>
+        <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.2v.3" /></symbol>
+      </defs>
+    </svg>
+
     <div id="errorBanner" class="error-banner" role="alert" hidden></div>
     <noscript><div class="error-banner">Aplikasi ini butuh JavaScript aktif.</div></noscript>
-    <header class="top">
-      <div class="brand">
-        <h1>Neuroevolution Playground</h1>
-        <p>NEAT: bobot <em>dan</em> struktur neural network berevolusi sendiri. Tanpa dataset, tanpa backprop.</p>
+
+    <header class="plate">
+      <div class="plate-id">
+        <svg class="logo" aria-hidden="true"><use href="#i-logo" /></svg>
+        <div>
+          <h1>Neuroevolution Playground</h1>
+          <p>Agen belajar sendiri lewat NEAT: bobot dan struktur jaringan sarafnya ikut berevolusi.</p>
+        </div>
       </div>
-      <nav class="tabs" role="tablist" aria-label="Pilih game">
-        <button class="tab" role="tab" data-game="flappy" aria-selected="true">🐤 Flappy</button>
-        <button class="tab" role="tab" data-game="snake" aria-selected="false">🐍 Snake</button>
-        <button class="tab" role="tab" data-game="car" aria-selected="false">🏎️ Car</button>
+      <nav class="selector" role="tablist" aria-label="Pilih game">
+        <button class="tab" role="tab" data-game="flappy" aria-selected="true">
+          <span class="led" aria-hidden="true"></span><svg class="ic" aria-hidden="true"><use href="#i-bird" /></svg>Flappy
+        </button>
+        <button class="tab" role="tab" data-game="snake" aria-selected="false">
+          <span class="led" aria-hidden="true"></span><svg class="ic" aria-hidden="true"><use href="#i-snake" /></svg>Snake
+        </button>
+        <button class="tab" role="tab" data-game="car" aria-selected="false">
+          <span class="led" aria-hidden="true"></span><svg class="ic" aria-hidden="true"><use href="#i-car" /></svg>Car
+        </button>
       </nav>
     </header>
 
-    <main class="layout">
-      <section class="stage">
-        <div class="canvas-wrap"><canvas id="game" width="480" height="640" aria-label="Arena game"></canvas></div>
-        <div class="controls">
-          <button id="btnPause" class="btn" aria-pressed="false">⏸ Jeda</button>
-          <label class="speed">
-            Speed
+    <main class="bench">
+      <section class="unit unit-main" aria-label="Arena">
+        <div class="silk"><span>Arena</span><span id="arenaTag" class="silk-value">Flappy</span></div>
+        <div class="screen screen-main"><canvas id="game" width="480" height="640" aria-label="Arena game"></canvas></div>
+
+        <div class="keys">
+          <button id="btnPause" class="key key-transport" aria-pressed="false" aria-label="Jeda" title="Jeda / lanjut (Space)">
+            <svg class="ic" aria-hidden="true"><use id="pauseIcon" href="#i-pause" /></svg>
+          </button>
+          <label class="dial">
+            <span class="dial-label">Speed</span>
             <input id="speed" type="range" min="1" max="50" value="1" />
             <output id="speedVal">×1</output>
           </label>
-          <label class="toggle" title="Simulasi secepat mungkin dalam batas waktu per frame">
-            <input id="turbo" type="checkbox" /> Turbo
+          <label class="switch switch-amber" title="Simulasi secepat mungkin dalam batas waktu per frame">
+            <input id="turbo" type="checkbox" />
+            <span class="led" aria-hidden="true"></span>
+            <svg class="ic" aria-hidden="true"><use href="#i-bolt" /></svg>
+            <span>Turbo</span>
           </label>
-          <label class="toggle lite" title="Kurangi resolusi grafik, jumlah agen yang digambar, dan populasi default — untuk HP/laptop lemah">
-            <input id="lite" type="checkbox" /> Mode hemat <small id="liteHint"></small>
+          <label class="switch" title="Kurangi resolusi grafik, jumlah agen yang digambar, dan populasi default — untuk HP/laptop lemah">
+            <input id="lite" type="checkbox" />
+            <span class="led" aria-hidden="true"></span>
+            <svg class="ic" aria-hidden="true"><use href="#i-gauge" /></svg>
+            <span>Hemat</span>
+            <small id="liteHint"></small>
           </label>
         </div>
-        <p id="gameInfo" class="info"></p>
+
+        <dl id="gameInfo" class="spec"></dl>
       </section>
 
-      <aside class="panel">
-        <div class="stats">
-          <div><span>Generasi</span><b id="stGen">1</b></div>
-          <div><span>Hidup</span><b id="stAlive">–</b></div>
-          <div><span>Skor kini</span><b id="stScore">0</b></div>
-          <div><span>Skor terbaik</span><b id="stBestScore">0</b></div>
-          <div><span>Species</span><b id="stSpecies">–</b></div>
-          <div title="Jumlah neuron hidden · koneksi aktif milik agen terdepan"><span>Hidden · koneksi</span><b id="stNet">–</b></div>
+      <section class="unit unit-side" aria-label="Pengukuran">
+        <div class="readouts">
+          <div class="ro"><span class="ro-label">Generasi</span><b id="stGen">0001</b></div>
+          <div class="ro"><span class="ro-label">Hidup</span><b id="stAlive">–</b></div>
+          <div class="ro"><span class="ro-label">Skor kini</span><b id="stScore">0</b></div>
+          <div class="ro ro-hi"><span class="ro-label">Skor terbaik</span><b id="stBestScore">0</b></div>
+          <div class="ro"><span class="ro-label">Species</span><b id="stSpecies">–</b></div>
+          <div class="ro" title="Neuron hidden / koneksi aktif milik agen terdepan"><span class="ro-label">Neuron / koneksi</span><b id="stNet">–</b></div>
         </div>
 
-        <section class="card">
-          <div class="card-head">
-            <h2>Fitness per generasi</h2>
-            <label class="toggle small"><input id="logScale" type="checkbox" /> Skala log</label>
+        <section class="scope">
+          <div class="silk">
+            <span>Fitness per generasi</span>
+            <span class="silk-tools">
+              <label class="mini"><input id="logScale" type="checkbox" /> Log</label>
+            </span>
           </div>
-          <canvas id="chart" class="chart"></canvas>
+          <div class="screen"><canvas id="chart" class="chart"></canvas></div>
         </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h2>Topologi agen terdepan</h2>
-            <span class="legend"><i class="pos"></i>+ <i class="neg"></i>− <i class="hid"></i>hidden</span>
+        <section class="scope">
+          <div class="silk">
+            <span>Topologi agen terdepan</span>
+            <span class="silk-tools"><span class="ch ch1">Bobot +</span><span class="ch ch3">Bobot −</span><span class="ch ch2 ring">Hidden</span></span>
           </div>
-          <canvas id="net" class="net"></canvas>
+          <div class="screen"><canvas id="net" class="net"></canvas></div>
         </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h2>Komposisi species</h2>
-          </div>
-          <canvas id="species" class="species"></canvas>
+        <section class="scope">
+          <div class="silk"><span>Komposisi species</span></div>
+          <div class="screen"><canvas id="species" class="species"></canvas></div>
         </section>
 
-        <details class="card">
-          <summary><h2>Hyperparameter NEAT</h2></summary>
+        <details class="drawer">
+          <summary>
+            <svg class="ic" aria-hidden="true"><use href="#i-sliders" /></svg><span>Parameter NEAT</span>
+            <svg class="ic chev" aria-hidden="true"><use href="#i-chevron" /></svg>
+          </summary>
           <div class="form">
             <label>Populasi <input id="hpPop" type="number" min="10" max="1000" step="10" inputmode="numeric" /></label>
             <label>Mutasi bobot (σ) <input id="hpWeight" type="number" min="0.05" max="3" step="0.05" inputmode="decimal" /></label>
-            <label>Tambah neuron (p) <input id="hpAddNode" type="number" min="0" max="0.5" step="0.01" inputmode="decimal" /></label>
-            <label>Tambah koneksi (p) <input id="hpAddConn" type="number" min="0" max="0.5" step="0.01" inputmode="decimal" /></label>
+            <label>Peluang tambah neuron <input id="hpAddNode" type="number" min="0" max="0.5" step="0.01" inputmode="decimal" /></label>
+            <label>Peluang tambah koneksi <input id="hpAddConn" type="number" min="0" max="0.5" step="0.01" inputmode="decimal" /></label>
             <label>Target species <input id="hpSpecies" type="number" min="1" max="30" step="1" inputmode="numeric" /></label>
           </div>
-          <p id="restartNote" class="note" hidden>Populasi berubah → klik <b>Terapkan &amp; restart</b>. Parameter lain berlaku langsung.</p>
-          <p id="popWarn" class="note" hidden>Mode hemat aktif: populasi &gt; 200 bisa terasa berat di perangkat ini.</p>
+          <p id="restartNote" class="note" hidden>Populasi berubah. Klik Terapkan &amp; restart; parameter lain langsung berlaku.</p>
+          <p id="popWarn" class="note" hidden>Mode hemat aktif: populasi di atas 200 bisa terasa berat di perangkat ini.</p>
           <div class="row">
-            <button id="btnApply" class="btn primary">Terapkan &amp; restart</button>
-            <button id="btnDefaults" class="btn">Default</button>
+            <button id="btnApply" class="key key-primary"><svg class="ic" aria-hidden="true"><use href="#i-restart" /></svg>Terapkan &amp; restart</button>
+            <button id="btnDefaults" class="key"><svg class="ic" aria-hidden="true"><use href="#i-undo" /></svg>Default</button>
           </div>
           <p id="hpMsg" class="msg" role="status"></p>
         </details>
 
-        <section class="card">
-          <h2>Genome terbaik</h2>
+        <details class="drawer" open>
+          <summary>
+            <svg class="ic" aria-hidden="true"><use href="#i-genome" /></svg><span>Genome terbaik</span>
+            <svg class="ic chev" aria-hidden="true"><use href="#i-chevron" /></svg>
+          </summary>
           <div class="row wrap">
-            <button id="btnSave" class="btn">💾 Simpan</button>
-            <button id="btnLoad" class="btn">📂 Muat</button>
-            <button id="btnExport" class="btn">⬇ Export JSON</button>
-            <label class="btn file">⬆ Import JSON <input id="fileImport" type="file" accept="application/json,.json" /></label>
+            <button id="btnSave" class="key"><svg class="ic" aria-hidden="true"><use href="#i-save" /></svg>Simpan</button>
+            <button id="btnLoad" class="key"><svg class="ic" aria-hidden="true"><use href="#i-folder" /></svg>Muat</button>
+            <button id="btnExport" class="key"><svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>Export JSON</button>
+            <label class="key file"><svg class="ic" aria-hidden="true"><use href="#i-upload" /></svg>Import JSON<input id="fileImport" type="file" accept="application/json,.json" /></label>
           </div>
           <p id="genomeMsg" class="msg" role="status"></p>
-        </section>
-      </aside>
+        </details>
+      </section>
     </main>
 
     <footer class="foot">
-      Canvas + JavaScript murni, tanpa dependency. <kbd>Space</kbd> untuk jeda.
+      Canvas dan JavaScript murni, tanpa dependency. Tekan <kbd>Space</kbd> untuk jeda.
     </footer>
 
     <script type="module" src="js/main.js"></script>
@@ -119,7 +189,7 @@
         if (window.__neuroReady) return;
         var el = document.getElementById('errorBanner');
         el.textContent = location.protocol === 'file:'
-          ? 'Gagal memuat modul JavaScript karena halaman dibuka langsung dari file. Jalankan lewat server lokal (npx serve . / python -m http.server) atau GitHub Pages.'
+          ? 'Gagal memuat modul JavaScript karena halaman dibuka langsung dari file. Jalankan lewat server lokal (npx serve . atau python -m http.server) atau GitHub Pages.'
           : 'Gagal memuat modul JavaScript. Pastikan folder js/ ikut ter-upload dan browser kamu cukup baru.';
         el.hidden = false;
       }, 2500);
