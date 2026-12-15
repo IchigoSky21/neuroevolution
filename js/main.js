@@ -7,6 +7,8 @@ import { drawNetwork } from './viz/netviz.js';
 import { drawSpecies } from './viz/species.js';
 import * as store from './storage.js';
 import * as perf from './perf.js';
+import { C, font } from './theme.js';
+import { resetLabelWidths } from './viz/netviz.js';
 
 const BASE = {
   flappy: { populationSize: 150, weightPower: 0.5, addNodeRate: 0.03, addConnRate: 0.08, targetSpecies: 6 },
@@ -14,15 +16,48 @@ const BASE = {
   car: { populationSize: 120, weightPower: 0.5, addNodeRate: 0.03, addConnRate: 0.08, targetSpecies: 6 },
 };
 const ENVS = { flappy: FlappyEnv, snake: SnakeEnv, car: CarEnv };
+// Spesifikasi tiap game, ditampilkan sebagai daftar Input / Output / Fitness di bawah arena
 const INFO = {
-  flappy: `<b>Input (5):</b> posisi y, kecepatan, jarak ke pipa, selisih ke tepi atas &amp; bawah celah.
-    <b>Output:</b> flap jika &gt; 0.5. <b>Fitness:</b> frame bertahan + 60×pipa − jarak ke tengah celah saat mati.`,
-  snake: `<b>Input (9, relatif ke arah kepala):</b> bahaya langsung kiri/depan/kanan, 1/jarak rintangan, posisi makanan, panjang.
-    <b>Output:</b> argmax kiri/lurus/kanan. <b>Fitness:</b> langkah + 500×makanan + 50×makanan². Mati jika 120 langkah tanpa makan.`,
-  car: `<b>Input (6):</b> 5 sensor jarak ke tepi lintasan + kecepatan. <b>Output:</b> setir (kiri↔kanan) dan gas/rem.
-    <b>Fitness:</b> checkpoint ×10 + bonus kecepatan rata-rata + 500 jika selesai 3 lap. Mati jika keluar lintasan atau 90 frame tanpa checkpoint.`,
+  flappy: {
+    label: 'Flappy',
+    input: '5 nilai: tinggi, kecepatan, jarak ke pipa berikutnya, serta jarak ke tepi atas dan bawah celah.',
+    output: 'Mengepak jika nilai keluaran di atas 0,5.',
+    fitness: 'Lama bertahan + 60 per pipa, dikurangi jarak dari tengah celah saat jatuh.',
+  },
+  snake: {
+    label: 'Snake',
+    input: '9 nilai relatif terhadap arah kepala: bahaya di kiri, depan, kanan; jarak ke rintangan; posisi makanan; panjang tubuh.',
+    output: 'Belok kiri, lurus, atau belok kanan (keluaran tertinggi menang).',
+    fitness: 'Langkah + 500 per makanan + 50 × makanan². Mati jika 120 langkah tanpa makan.',
+  },
+  car: {
+    label: 'Car',
+    input: '6 nilai: lima sensor jarak ke tepi lintasan dan kecepatan saat ini.',
+    output: 'Arah setir dan gas atau rem.',
+    fitness: 'Checkpoint × 10 + bonus kecepatan rata-rata + 500 jika menyelesaikan 3 lap.',
+  },
 };
-const NEAT_NOTE = ` <b>NEAT:</b> semua agen mulai tanpa hidden layer; neuron &amp; koneksi tumbuh lewat mutasi, dan species melindungi struktur baru.`;
+const NEAT_NOTE =
+  'Semua agen mulai tanpa neuron hidden. Neuron dan koneksi tumbuh lewat mutasi, dan species melindungi struktur baru sampai sempat berkembang.';
+
+function renderInfo(game) {
+  const i = INFO[game];
+  const dl = $('gameInfo');
+  dl.replaceChildren();
+  for (const [term, text] of [
+    ['Input', i.input],
+    ['Output', i.output],
+    ['Fitness', i.fitness],
+    ['NEAT', NEAT_NOTE],
+  ]) {
+    const dt = document.createElement('dt');
+    dt.textContent = term;
+    const dd = document.createElement('dd');
+    dd.textContent = text;
+    dl.append(dt, dd);
+  }
+  $('arenaTag').textContent = i.label;
+}
 
 const $ = (id) => document.getElementById(id);
 window.__neuroReady = true; // dibaca script inline di index.html (deteksi modul gagal dimuat)
@@ -127,7 +162,7 @@ function switchGame(game) {
   sizeGameCanvas();
   document.body.dataset.game = game;
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.game === game)));
-  $('gameInfo').innerHTML = INFO[game] + NEAT_NOTE;
+  renderInfo(game);
   fillForm(active.cfg);
   setMsg('genomeMsg', '');
   setMsg('hpMsg', '');
@@ -237,24 +272,32 @@ function draw(s) {
   if (frame % P.statsEvery === 0) updateStats(s, net, leader);
 }
 
+// Indikator status di pojok layar: lampu kecil + teks, warnanya sama dengan LED saklar
 function drawBadge(text) {
   const W = active.env.width; // koordinat logis (canvas sudah di-scale)
-  gctx.font = 'bold 13px ui-monospace, monospace';
-  const w = gctx.measureText(text).width + 16;
-  gctx.fillStyle = 'rgba(0,0,0,0.55)';
-  gctx.fillRect(W - w - 10, 10, w, 24);
-  gctx.fillStyle = turbo ? '#ffb454' : '#e6edf3';
-  gctx.fillText(text, W - w - 2, 27);
+  const color = turbo ? C.amber : C.ink;
+  gctx.font = font(10, 600);
+  const w = gctx.measureText(text).width + 26;
+  gctx.fillStyle = 'rgba(6,11,8,0.85)';
+  gctx.fillRect(W - w - 12, 12, w, 22);
+  gctx.strokeStyle = turbo ? C.amberDim : 'rgba(216,224,217,0.25)';
+  gctx.lineWidth = 1;
+  gctx.strokeRect(W - w - 11.5, 12.5, w - 1, 21);
+  gctx.fillStyle = color;
+  gctx.beginPath();
+  gctx.arc(W - w - 1, 23, 3, 0, Math.PI * 2);
+  gctx.fill();
+  gctx.fillText(text, W - w + 6, 27);
 }
 
 function updateStats(s, net, leader) {
   const h = s.neat.history;
-  $('stGen').textContent = s.neat.generation;
+  $('stGen').textContent = String(s.neat.generation).padStart(4, '0');
   $('stAlive').textContent = `${s.env.aliveCount}/${s.nets.length}`;
   $('stScore').textContent = s.env.score(leader);
   $('stBestScore').textContent = s.bestScore;
   $('stSpecies').textContent = h.length ? h[h.length - 1].species : '–';
-  $('stNet').textContent = `${net.hiddenCount} · ${net.connCount}`;
+  $('stNet').textContent = `${net.hiddenCount} / ${net.connCount}`;
 }
 
 // ---------- Controls ----------
@@ -262,7 +305,9 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
 
 function setPaused(v) {
   paused = v;
-  $('btnPause').textContent = paused ? '▶ Lanjut' : '⏸ Jeda';
+  // Ikon menunjukkan aksi berikutnya: saat jeda tampil "play", saat berjalan tampil "pause"
+  $('pauseIcon').setAttribute('href', paused ? '#i-play' : '#i-pause');
+  $('btnPause').setAttribute('aria-label', paused ? 'Lanjutkan' : 'Jeda');
   $('btnPause').setAttribute('aria-pressed', String(paused));
 }
 $('btnPause').addEventListener('click', () => setPaused(!paused));
@@ -428,6 +473,12 @@ function setMsg(id, text, kind = '') {
 }
 
 // ---------- Start ----------
+// Font web dimuat async: setelah siap, ukur ulang label & gambar ulang semua canvas
+document.fonts?.ready.then(() => {
+  resetLabelWidths();
+  vizDirty = true;
+});
+
 applyLite(lite, false);
 switchGame('flappy');
 requestAnimationFrame(tick);

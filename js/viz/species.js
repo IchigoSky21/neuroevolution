@@ -1,6 +1,8 @@
 // Stacked area komposisi species per generasi (maks 300 generasi terakhir).
 // Hanya digambar ulang saat ada generasi baru → biayanya hampir nol per frame.
-export const speciesColor = (id) => `hsl(${(id * 137.508) % 360} 62% 58%)`;
+import { C, font, speciesColor } from '../theme.js';
+
+export { speciesColor };
 const MINOR = 0.03;
 
 export function drawSpecies(canvas, speciesHistory, dprCap = 2) {
@@ -17,11 +19,11 @@ export function drawSpecies(canvas, speciesHistory, dprCap = 2) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = font(10);
 
   const n = speciesHistory.length;
   if (!n) {
-    ctx.fillStyle = '#8b9bb0';
+    ctx.fillStyle = C.inkDim;
     ctx.textAlign = 'center';
     ctx.fillText('Menunggu generasi pertama selesai…', W / 2, H / 2);
     ctx.textAlign = 'start';
@@ -53,15 +55,15 @@ export function drawSpecies(canvas, speciesHistory, dprCap = 2) {
       y -= bh;
     }
     if (minor) {
-      ctx.fillStyle = '#3a4a5e';
+      ctx.fillStyle = C.off;
       ctx.fillRect(x, top, w, y - top);
     }
   }
 
-  ctx.fillStyle = '#8b9bb0';
+  ctx.fillStyle = C.inkDim;
   ctx.textBaseline = 'bottom';
-  const left = `${n} gen terakhir · abu-abu = species < 3%`;
-  const right = `${speciesHistory[n - 1].length} species`;
+  const left = `${n} generasi terakhir`;
+  const right = 'abu-abu: species < 3% populasi';
   ctx.fillText(left, 0, H);
   if (ctx.measureText(left).width + ctx.measureText(right).width + 12 < W) {
     ctx.textAlign = 'right';

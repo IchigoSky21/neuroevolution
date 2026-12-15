@@ -1,4 +1,5 @@
 import { mulberry32 } from '../rng.js';
+import { C, makeLayer, drawHud } from '../theme.js';
 
 const G = 20; // ukuran grid G×G
 const CELL = 24;
@@ -179,50 +180,58 @@ export class SnakeEnv {
   }
 
   render(ctx, leader) {
-    ctx.fillStyle = '#0d1520';
-    ctx.fillRect(0, 0, W, H);
-    // Garis grid dalam satu path → satu stroke
-    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let k = 1; k < G; k++) {
-      ctx.moveTo(k * CELL + 0.5, 0);
-      ctx.lineTo(k * CELL + 0.5, H);
-      ctx.moveTo(0, k * CELL + 0.5);
-      ctx.lineTo(W, k * CELL + 0.5);
+    // Layar + titik kisi sel statis → layer offscreen, digambar ulang hanya saat resolusi berubah
+    const scale = this.renderScale || 1;
+    if (!this.bg || this.bgScale !== scale) {
+      this.bgScale = scale;
+      this.bg = makeLayer(W, H, scale, (g) => {
+        g.fillStyle = C.screen;
+        g.fillRect(0, 0, W, H);
+        g.fillStyle = 'rgba(92,242,154,0.16)';
+        for (let y = 0; y < G; y++) {
+          for (let x = 0; x < G; x++) g.fillRect(x * CELL + CELL / 2 - 1, y * CELL + CELL / 2 - 1, 2, 2);
+        }
+        g.strokeStyle = C.phosDim;
+        g.lineWidth = 1;
+        g.strokeRect(0.5, 0.5, W - 1, H - 1);
+      });
     }
-    ctx.stroke();
+    ctx.drawImage(this.bg, 0, 0, W, H);
 
     const a = this.agents[leader];
     if (!a) return;
 
     if (a.food) {
-      ctx.fillStyle = '#ff5c6c';
-      ctx.beginPath();
-      ctx.arc(a.food.x * CELL + CELL / 2, a.food.y * CELL + CELL / 2, CELL * 0.36, 0, Math.PI * 2);
-      ctx.fill();
+      const fx = a.food.x * CELL;
+      const fy = a.food.y * CELL;
+      ctx.fillStyle = C.amber;
+      ctx.fillRect(fx + 7, fy + 7, CELL - 14, CELL - 14);
+      ctx.strokeStyle = C.amberDim;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(fx + 2.5, fy + 2.5, CELL - 5, CELL - 5);
     }
 
+    // Tubuh memudar ke arah ekor; agen mati jadi abu-abu
     const len = a.body.length;
-    a.body.forEach((c, idx) => {
-      const t = idx / Math.max(1, len - 1);
-      const light = 62 - t * 28;
-      ctx.fillStyle = a.alive ? `hsl(150, 65%, ${light}%)` : `hsl(0, 0%, ${light - 15}%)`;
-      ctx.fillRect(c.x * CELL + 2, c.y * CELL + 2, CELL - 4, CELL - 4);
-    });
-
+    ctx.fillStyle = a.alive ? C.phos : C.inkDim;
+    for (let idx = 1; idx < len; idx++) {
+      const c = a.body[idx];
+      ctx.globalAlpha = 0.9 - (idx / Math.max(1, len - 1)) * 0.6;
+      ctx.fillRect(c.x * CELL + 3, c.y * CELL + 3, CELL - 6, CELL - 6);
+    }
+    ctx.globalAlpha = 1;
     const h = a.body[0];
-    ctx.fillStyle = '#0d1520';
+    ctx.fillStyle = a.alive ? C.phosHi : C.ink;
+    ctx.fillRect(h.x * CELL + 2, h.y * CELL + 2, CELL - 4, CELL - 4);
+    // Penanda arah kepala
     const [dx, dy] = DIRS[a.dir];
-    const cx = h.x * CELL + CELL / 2 + dx * 4;
-    const cy = h.y * CELL + CELL / 2 + dy * 4;
-    ctx.beginPath();
-    ctx.arc(cx - dy * 4, cy + dx * 4, 2.5, 0, Math.PI * 2);
-    ctx.arc(cx + dy * 4, cy - dx * 4, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = C.screen;
+    ctx.fillRect(h.x * CELL + CELL / 2 - 2 + dx * 5, h.y * CELL + CELL / 2 - 2 + dy * 5, 4, 4);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    ctx.fillText(`Agen #${leader} · skor ${a.score} · lapar ${a.hunger}/${HUNGER}`, 10, 22);
+    drawHud(ctx, 14, 26, [
+      ['AGEN', String(leader)],
+      ['MAKAN', String(a.score)],
+      ['LAPAR', `${a.hunger}/${HUNGER}`],
+    ]);
   }
 }

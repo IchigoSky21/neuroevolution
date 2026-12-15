@@ -1,12 +1,18 @@
 // Visualisasi topologi NEAT agen terdepan. Kolom = kedalaman node (jalur terpanjang dari input),
 // garis = koneksi aktif (hijau +, merah −, tebal = |w|), isi node = aktivasi saat ini.
-const POS = [94, 224, 160];
-const NEG = [255, 107, 107];
-const FONT = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+import { C, font } from '../theme.js';
+
+const POS = [92, 242, 154]; // = C.phos
+const NEG = [255, 111, 97]; // = C.coral
+const FONT = font(10);
 const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
 
 // measureText cukup sekali per set label (labels array milik env, referensinya stabil)
-const widthCache = new WeakMap();
+let widthCache = new WeakMap();
+// Dipanggil setelah font web selesai dimuat (lebar teks berubah)
+export function resetLabelWidths() {
+  widthCache = new WeakMap();
+}
 function labelWidth(ctx, labels) {
   let w = widthCache.get(labels);
   if (w === undefined) {
@@ -79,22 +85,24 @@ export function drawNetwork(canvas, net, inputLabels, outputLabels, dprCap = 2) 
   for (let k = 0; k < size; k++) {
     const v = values[k];
     const picked = k === chosen;
-    ctx.fillStyle = '#0b1017';
+    ctx.fillStyle = C.screen;
     ctx.beginPath();
     ctx.arc(px[k], py[k], radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = rgba(v >= 0 ? POS : NEG, 0.12 + 0.88 * Math.min(1, Math.abs(v)));
     ctx.fill();
     ctx.lineWidth = picked ? 2.5 : 1;
-    ctx.strokeStyle = picked ? '#ffd250' : k >= outEnd ? '#7aa2ff' : '#3a4a5e';
+    ctx.strokeStyle = picked ? C.amber : k >= outEnd ? C.amber : '#3B4440';
+    if (k >= outEnd && !picked) ctx.setLineDash([2, 2]);
     ctx.stroke();
 
+    ctx.setLineDash([]);
     if (k <= nIn) {
-      ctx.fillStyle = '#8b9bb0';
+      ctx.fillStyle = C.inkDim;
       ctx.textAlign = 'right';
       ctx.fillText(`${k < nIn ? inputLabels[k] : 'bias'} ${v.toFixed(2)}`, px[k] - radius - 6, py[k]);
     } else if (k < outEnd) {
-      ctx.fillStyle = picked ? '#ffd250' : '#8b9bb0';
+      ctx.fillStyle = picked ? C.amber : C.inkDim;
       ctx.textAlign = 'left';
       ctx.fillText(`${outputLabels[k - outStart]} ${v.toFixed(2)}`, px[k] + radius + 6, py[k]);
     }

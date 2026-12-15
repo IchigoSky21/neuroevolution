@@ -1,4 +1,5 @@
 import { mulberry32 } from '../rng.js';
+import { C, makeLayer, drawGraticule, drawHud } from '../theme.js';
 
 const W = 480;
 const H = 640;
@@ -133,35 +134,52 @@ export class FlappyEnv {
   }
 
   render(ctx, leader) {
-    // Gradient dibuat sekali lalu dipakai ulang (bukan tiap frame)
-    if (!this.sky) {
-      this.sky = ctx.createLinearGradient(0, 0, 0, H);
-      this.sky.addColorStop(0, '#0f1b2d');
-      this.sky.addColorStop(1, '#1d3550');
+    // Latar + graticule + garis tanah statis → digambar sekali ke layer offscreen
+    const scale = this.renderScale || 1;
+    if (!this.bg || this.bgScale !== scale) {
+      this.bgScale = scale;
+      this.bg = makeLayer(W, H, scale, (g) => {
+        drawGraticule(g, W, H, 48);
+        g.fillStyle = C.track;
+        g.fillRect(0, H - GROUND, W, GROUND);
+        g.strokeStyle = C.phosDim;
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let x = -GROUND; x < W; x += 12) {
+          g.moveTo(x, H);
+          g.lineTo(x + GROUND, H - GROUND);
+        }
+        g.stroke();
+        g.strokeStyle = C.phos;
+        g.beginPath();
+        g.moveTo(0, H - GROUND + 0.5);
+        g.lineTo(W, H - GROUND + 0.5);
+        g.stroke();
+      });
     }
-    ctx.fillStyle = this.sky;
-    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(this.bg, 0, 0, W, H);
 
+    // Pipa: isi tipis + garis tepi fosfor (satu path untuk isi, satu untuk garis)
+    ctx.fillStyle = C.phosFaint;
+    ctx.strokeStyle = C.phos;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
     for (const pipe of this.pipes) {
-      ctx.fillStyle = '#2f9e6b';
-      ctx.fillRect(pipe.x, 0, PIPE_W, pipe.top);
-      ctx.fillRect(pipe.x, pipe.bottom, PIPE_W, H - GROUND - pipe.bottom);
-      ctx.fillStyle = '#3fc58a';
-      ctx.fillRect(pipe.x - 4, pipe.top - 18, PIPE_W + 8, 18);
-      ctx.fillRect(pipe.x - 4, pipe.bottom, PIPE_W + 8, 18);
+      ctx.rect(pipe.x, -2, PIPE_W, pipe.top + 2);
+      ctx.rect(pipe.x, pipe.bottom, PIPE_W, H - GROUND - pipe.bottom);
+      ctx.rect(pipe.x - 5, pipe.top - 14, PIPE_W + 10, 14);
+      ctx.rect(pipe.x - 5, pipe.bottom, PIPE_W + 10, 14);
     }
+    ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = '#3a2f24';
-    ctx.fillRect(0, H - GROUND, W, GROUND);
-    ctx.fillStyle = '#5b4a36';
-    ctx.fillRect(0, H - GROUND, W, 6);
-
-    // Garis sensor agen terdepan → menunjukkan input yang "dilihat" jaringan
+    // Garis sensor agen terdepan → input yang "dilihat" jaringan
     const p = this.nextPipe();
     if (this.alive[leader]) {
       const ly = this.y[leader];
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.setLineDash([3, 5]);
+      ctx.strokeStyle = C.amberDim;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(BIRD_X, ly);
       ctx.lineTo(p.x + PIPE_W, p.top);
@@ -171,44 +189,32 @@ export class FlappyEnv {
       ctx.setLineDash([]);
     }
 
-    // Jumlah "ghost" dibatasi (mode hemat) — simulasi tetap jalan untuk semua agen
-    ctx.fillStyle = 'rgba(255, 210, 80, 0.28)';
-    // Semua ghost dalam SATU path → satu draw call, bukan satu per burung
+    // Ghost dibatasi (mode hemat) & digambar dalam SATU path — simulasi tetap untuk semua agen
+    ctx.fillStyle = C.amberDim;
     let drawn = 0;
     ctx.beginPath();
     for (let i = 0; i < this.n && drawn < this.maxGhosts; i++) {
       if (!this.alive[i] || i === leader) continue;
       drawn++;
-      ctx.moveTo(BIRD_X + R, this.y[i]);
-      ctx.arc(BIRD_X, this.y[i], R, 0, Math.PI * 2);
+      ctx.moveTo(BIRD_X + R - 3, this.y[i]);
+      ctx.arc(BIRD_X, this.y[i], R - 3, 0, Math.PI * 2);
     }
     ctx.fill();
 
+    // Agen terdepan: titik amber + cincin, seperti penanda jejak di layar osiloskop
     if (this.alive[leader]) {
       const ly = this.y[leader];
-      ctx.save();
-      ctx.translate(BIRD_X, ly);
-      ctx.rotate(Math.max(-0.5, Math.min(0.9, this.vy[leader] / 12)));
-      ctx.fillStyle = '#ffd250';
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = C.amber;
       ctx.beginPath();
-      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.arc(BIRD_X, ly, R - 3, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = C.amber;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(BIRD_X, ly, R + 4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#0f1b2d';
-      ctx.beginPath();
-      ctx.arc(5, -4, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ff8a3d';
-      ctx.fillRect(R - 2, -1, 7, 4);
-      ctx.restore();
     }
 
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 44px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(String(this.pipeScore), W / 2, 70);
-    ctx.textAlign = 'start';
+    drawHud(ctx, 14, 26, [['PIPA', String(this.pipeScore).padStart(3, '0')]]);
   }
 }

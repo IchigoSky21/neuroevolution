@@ -1,4 +1,5 @@
 // Car racing dengan sensor ray. Lintasan tetap (loop), setiap mobil independen.
+import { C, makeLayer, drawGraticule, drawHud } from '../theme.js';
 const W = 480;
 const H = 480;
 const CELL = 4; // resolusi occupancy grid (px)
@@ -185,61 +186,42 @@ export class CarEnv {
   // Lintasan statis → digambar sekali ke layer offscreen, lalu cukup drawImage tiap frame
   // Dibangun pada resolusi render saat ini supaya tetap tajam di layar high-DPI
   buildTrackLayer(scale) {
-    const pw = Math.round(W * scale);
-    const ph = Math.round(H * scale);
-    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(pw, ph) : document.createElement('canvas');
-    c.width = pw;
-    c.height = ph;
-    const g = c.getContext('2d');
-    g.scale(scale, scale);
     this.trackScale = scale;
     const { pts } = this.track;
-    g.fillStyle = '#0f1d17';
-    g.fillRect(0, 0, W, H);
-    const path = () => {
+    this.trackLayer = makeLayer(W, H, scale, (g) => {
+      drawGraticule(g, W, H, 48);
+      const path = () => {
+        g.beginPath();
+        pts.forEach((p, k) => (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.closePath();
+      };
+      g.lineJoin = 'round';
+      // Tepi lintasan = dua garis fosfor tipis: stroke lebar fosfor, lalu ditimpa permukaan lintasan
+      path();
+      g.strokeStyle = C.phos;
+      g.lineWidth = HALF * 2 + 3;
+      g.stroke();
+      path();
+      g.strokeStyle = C.track;
+      g.lineWidth = HALF * 2 - 0.5;
+      g.stroke();
+      path();
+      g.strokeStyle = C.phosFaint;
+      g.lineWidth = 1;
+      g.setLineDash([6, 10]);
+      g.stroke();
+      g.setLineDash([]);
+      // Garis start
+      const a = pts[0];
+      const b = pts[1];
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+      g.strokeStyle = C.amber;
+      g.lineWidth = 2;
       g.beginPath();
-      pts.forEach((p, k) => (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-      g.closePath();
-    };
-    g.lineJoin = 'round';
-    path();
-    g.strokeStyle = '#c94b4b';
-    g.lineWidth = HALF * 2 + 6;
-    g.stroke();
-    path();
-    g.strokeStyle = '#e8e8e8';
-    g.setLineDash([10, 10]);
-    g.stroke();
-    g.setLineDash([]);
-    path();
-    g.strokeStyle = '#2a3442';
-    g.lineWidth = HALF * 2;
-    g.stroke();
-    path();
-    g.strokeStyle = 'rgba(255,255,255,0.18)';
-    g.lineWidth = 2;
-    g.setLineDash([12, 14]);
-    g.stroke();
-    g.setLineDash([]);
-    const a = pts[0];
-    const b = pts[1];
-    const ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
-    g.strokeStyle = '#fff';
-    g.lineWidth = 4;
-    g.beginPath();
-    g.moveTo(a.x - Math.cos(ang) * HALF, a.y - Math.sin(ang) * HALF);
-    g.lineTo(a.x + Math.cos(ang) * HALF, a.y + Math.sin(ang) * HALF);
-    g.stroke();
-    this.trackLayer = c;
-  }
-
-  drawCar(ctx, i, color) {
-    ctx.save();
-    ctx.translate(this.x[i], this.y[i]);
-    ctx.rotate(this.angle[i]);
-    ctx.fillStyle = color;
-    ctx.fillRect(-9, -5, 18, 10);
-    ctx.restore();
+      g.moveTo(a.x - Math.cos(ang) * HALF, a.y - Math.sin(ang) * HALF);
+      g.lineTo(a.x + Math.cos(ang) * HALF, a.y + Math.sin(ang) * HALF);
+      g.stroke();
+    });
   }
 
   render(ctx, leader) {
@@ -247,43 +229,63 @@ export class CarEnv {
     if (!this.trackLayer || this.trackScale !== scale) this.buildTrackLayer(scale);
     ctx.drawImage(this.trackLayer, 0, 0, W, H);
 
-    // Semua ghost sebagai poligon dalam SATU path → satu draw call (tanpa save/restore per mobil)
+    // Semua ghost sebagai poligon dalam SATU path → satu draw call
     let drawn = 0;
-    ctx.fillStyle = 'rgba(122,162,255,0.35)';
+    ctx.fillStyle = C.amberDim;
     ctx.beginPath();
     for (let i = 0; i < this.n && drawn < this.maxGhosts; i++) {
       if (!this.alive[i] || i === leader) continue;
-      const c = Math.cos(this.angle[i]);
-      const s = Math.sin(this.angle[i]);
-      const x = this.x[i];
-      const y = this.y[i];
-      ctx.moveTo(x + c * 9 - s * 5, y + s * 9 + c * 5);
-      ctx.lineTo(x + c * 9 + s * 5, y + s * 9 - c * 5);
-      ctx.lineTo(x - c * 9 + s * 5, y - s * 9 - c * 5);
-      ctx.lineTo(x - c * 9 - s * 5, y - s * 9 + c * 5);
-      ctx.closePath();
+      this.carPath(ctx, i);
       drawn++;
     }
     ctx.fill();
 
     if (this.alive[leader]) {
+      // Sensor ray + titik kena dinding
       const inp = this.inputs[leader];
-      ctx.strokeStyle = 'rgba(255,210,80,0.7)';
+      const lx = this.x[leader];
+      const ly = this.y[leader];
+      ctx.strokeStyle = C.phosDim;
       ctx.lineWidth = 1;
       ctx.beginPath();
+      const hits = [];
       for (let r = 0; r < RAY_ANG.length; r++) {
         const d = (1 - inp[r]) * RAY_LEN;
         const a = this.angle[leader] + RAY_ANG[r];
-        ctx.moveTo(this.x[leader], this.y[leader]);
-        ctx.lineTo(this.x[leader] + Math.cos(a) * d, this.y[leader] + Math.sin(a) * d);
+        const hx = lx + Math.cos(a) * d;
+        const hy = ly + Math.sin(a) * d;
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(hx, hy);
+        hits.push(hx, hy);
       }
       ctx.stroke();
-      this.drawCar(ctx, leader, '#ffd250');
+      ctx.fillStyle = C.phos;
+      ctx.beginPath();
+      for (let k = 0; k < hits.length; k += 2) ctx.rect(hits[k] - 1.5, hits[k + 1] - 1.5, 3, 3);
+      ctx.fill();
+      ctx.fillStyle = C.amber;
+      ctx.beginPath();
+      this.carPath(ctx, leader);
+      ctx.fill();
     }
 
     const p = this.progress[leader];
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    ctx.fillText(`Mobil #${leader} · lap ${Math.min(LAPS, Math.floor(p / N_PTS) + 1)}/${LAPS} · checkpoint ${p}`, 10, 22);
+    drawHud(ctx, 14, 26, [
+      ['LAP', `${Math.min(LAPS, Math.floor(p / N_PTS) + 1)}/${LAPS}`],
+      ['CHECKPOINT', String(p).padStart(3, '0')],
+    ]);
+  }
+
+  // Badan mobil (persegi panjang terotasi) ditambahkan ke path aktif
+  carPath(ctx, i) {
+    const c = Math.cos(this.angle[i]);
+    const s = Math.sin(this.angle[i]);
+    const x = this.x[i];
+    const y = this.y[i];
+    ctx.moveTo(x + c * 9 - s * 5, y + s * 9 + c * 5);
+    ctx.lineTo(x + c * 9 + s * 5, y + s * 9 - c * 5);
+    ctx.lineTo(x - c * 9 + s * 5, y - s * 9 - c * 5);
+    ctx.lineTo(x - c * 9 - s * 5, y - s * 9 + c * 5);
+    ctx.closePath();
   }
 }

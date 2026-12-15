@@ -1,8 +1,11 @@
 // Grafik fitness per generasi — Canvas murni, tanpa library.
-const BEST = '#5ee0a0';
-const AVG = '#7aa2ff';
-const GRID = 'rgba(255,255,255,0.07)';
-const MUTED = '#8b9bb0';
+import { C, font } from '../theme.js';
+
+// CH1 = fitness terbaik (fosfor), CH2 = rata-rata (amber) — seperti osiloskop dua kanal
+const BEST = C.phos;
+const AVG = C.amber;
+const GRID = C.grat;
+const MUTED = C.inkDim;
 
 export class FitnessChart {
   constructor(canvas, dprCap = 2) {
@@ -33,7 +36,7 @@ export class FitnessChart {
     const { ctx, w, h } = this;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = font(10);
 
     if (!history.length) {
       ctx.fillStyle = MUTED;
@@ -94,7 +97,7 @@ export class FitnessChart {
     history.forEach((r, i) => ctx.lineTo(xOf(i), yOf(r.avg)));
     ctx.lineTo(xOf(n - 1), pad.t + ph);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(122,162,255,0.12)';
+    ctx.fillStyle = 'rgba(255,179,71,0.07)';
     ctx.fill();
 
     this.line(history, 'avg', xOf, yOf, AVG, 1.5);
@@ -105,14 +108,14 @@ export class FitnessChart {
     ctx.textBaseline = 'middle';
     let x = pad.l;
     for (const [label, color, val] of [
-      ['terbaik', BEST, last.best],
-      ['rata-rata', AVG, last.avg],
+      ['TERBAIK', BEST, last.best],
+      ['RATA-RATA', AVG, last.avg],
     ]) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(x + 4, 12, 4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#e6edf3';
+      ctx.fillStyle = C.ink;
       const txt = `${label} ${fmt(val)}`;
       ctx.fillText(txt, x + 12, 12);
       x += 12 + ctx.measureText(txt).width + 16;
