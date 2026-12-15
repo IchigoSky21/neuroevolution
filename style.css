@@ -178,7 +178,13 @@ h1, p { margin: 0; }
   line-height: 0;
   box-shadow: 0 0 0 1px #000, 0 0 0 5px var(--bezel), 0 0 0 6px var(--seam);
 }
-#game { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; }
+/* Lebar layar arena mengikuti rasio game (--ar diisi dari JS) supaya bezel selalu pas dengan
+   canvas, juga di layar yang pendek (tinggi arena dibatasi 70vh) */
+.screen-main {
+  width: min(calc(100% - 10px), calc(70vh * var(--ar, 0.75)));
+  margin-inline: auto;
+}
+#game { display: block; width: 100%; height: auto; }
 .chart { display: block; width: 100%; height: 190px; }
 .net { display: block; width: 100%; height: 240px; }
 .species { display: block; width: 100%; height: 92px; }
