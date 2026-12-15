@@ -1,0 +1,11 @@
+{
+  "name": "neuroevolution-playground",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agen Flappy & Snake yang belajar sendiri dengan genetic algorithm + neural network, divisualisasikan di Canvas.",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node tests/headless.test.mjs"
+  }
+}

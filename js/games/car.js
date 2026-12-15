@@ -1,0 +1,289 @@
+// Car racing dengan sensor ray. Lintasan tetap (loop), setiap mobil independen.
+const W = 480;
+const H = 480;
+const CELL = 4; // resolusi occupancy grid (px)
+const GW = W / CELL;
+const GH = H / CELL;
+const HALF = 26; // setengah lebar lintasan
+const N_PTS = 72; // jumlah titik centerline = checkpoint per lap
+const RAY_LEN = 110;
+const RAY_STEP = 4;
+const RAY_ANG = [-1.0, -0.5, 0, 0.5, 1.0]; // radian relatif arah mobil
+const MAX_SPEED = 4;
+const LAPS = 3;
+const STALL = 90; // mati jika N frame tanpa checkpoint baru (mundur / diam / muter)
+const CP_R2 = (HALF * 1.4) ** 2;
+
+let TRACK = null;
+
+// Lintasan dibangun sekali dan dibagi semua instance: centerline + occupancy grid (Uint8Array)
+function getTrack() {
+  if (TRACK) return TRACK;
+  const pts = [];
+  for (let k = 0; k < N_PTS; k++) {
+    const t = (k / N_PTS) * Math.PI * 2;
+    const r = 150 + 30 * Math.sin(2 * t + 0.6) + 18 * Math.sin(3 * t + 1.3);
+    pts.push({ x: W / 2 + r * Math.cos(t), y: H / 2 + r * Math.sin(t) * 0.95 });
+  }
+  const occ = new Uint8Array(GW * GH);
+  const h2 = HALF * HALF;
+  for (let gy = 0; gy < GH; gy++) {
+    for (let gx = 0; gx < GW; gx++) {
+      const px = gx * CELL + CELL / 2;
+      const py = gy * CELL + CELL / 2;
+      for (let k = 0; k < N_PTS; k++) {
+        const a = pts[k];
+        const b = pts[(k + 1) % N_PTS];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy)));
+        const ex = a.x + t * dx - px;
+        const ey = a.y + t * dy - py;
+        if (ex * ex + ey * ey < h2) {
+          occ[gy * GW + gx] = 1;
+          break;
+        }
+      }
+    }
+  }
+  TRACK = { pts, occ };
+  return TRACK;
+}
+
+function onTrack(occ, x, y) {
+  const gx = (x / CELL) | 0;
+  const gy = (y / CELL) | 0;
+  return gx >= 0 && gy >= 0 && gx < GW && gy < GH && occ[gy * GW + gx] === 1;
+}
+
+/**
+ * Input (6): 5 sensor jarak (1 = dinding sangat dekat, 0 = bebas) + kecepatan.
+ * Output (2): kemudi (0..1 → kiri..kanan), gas (> 0.5 gas, selain itu rem).
+ */
+export class CarEnv {
+  constructor() {
+    this.name = 'car';
+    this.width = W;
+    this.height = H;
+    this.inputSize = 6;
+    this.outputSize = 2;
+    this.inputLabels = ['ray −57°', 'ray −29°', 'ray 0°', 'ray +29°', 'ray +57°', 'speed'];
+    this.outputLabels = ['setir', 'gas'];
+    this.maxGhosts = 200;
+    this.track = getTrack();
+    this.trackLayer = null;
+  }
+
+  reset(n) {
+    const { pts } = this.track;
+    this.n = n;
+    this.aliveCount = n;
+    const a0 = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+    this.x = new Float32Array(n).fill(pts[0].x);
+    this.y = new Float32Array(n).fill(pts[0].y);
+    this.angle = new Float32Array(n).fill(a0);
+    this.speed = new Float32Array(n).fill(1);
+    this.alive = new Uint8Array(n).fill(1);
+    this.finished = new Uint8Array(n);
+    this.progress = new Uint32Array(n);
+    this.stall = new Uint16Array(n);
+    this.frames = new Uint32Array(n);
+    this.speedSum = new Float32Array(n);
+    this.inputs = Array.from({ length: n }, () => new Float32Array(this.inputSize));
+  }
+
+  sense(i) {
+    const { occ } = this.track;
+    const inp = this.inputs[i];
+    const x = this.x[i];
+    const y = this.y[i];
+    for (let r = 0; r < RAY_ANG.length; r++) {
+      const a = this.angle[i] + RAY_ANG[r];
+      const dx = Math.cos(a) * RAY_STEP;
+      const dy = Math.sin(a) * RAY_STEP;
+      let d = RAY_STEP;
+      let px = x + dx;
+      let py = y + dy;
+      while (d < RAY_LEN && onTrack(occ, px, py)) {
+        px += dx;
+        py += dy;
+        d += RAY_STEP;
+      }
+      inp[r] = 1 - d / RAY_LEN;
+    }
+    inp[5] = this.speed[i] / MAX_SPEED;
+    return inp;
+  }
+
+  kill(i) {
+    this.alive[i] = 0;
+    this.aliveCount--;
+  }
+
+  step(nets) {
+    const { occ, pts } = this.track;
+    for (let i = 0; i < this.n; i++) {
+      if (!this.alive[i]) continue;
+      const out = nets[i].predict(this.sense(i));
+      this.angle[i] += (out[0] * 2 - 1) * 0.08;
+      let s = this.speed[i] + (out[1] > 0.5 ? 0.12 : -0.15);
+      s = s < 0 ? 0 : s > MAX_SPEED ? MAX_SPEED : s;
+      this.speed[i] = s;
+      this.x[i] += Math.cos(this.angle[i]) * s;
+      this.y[i] += Math.sin(this.angle[i]) * s;
+      this.frames[i]++;
+      this.speedSum[i] += s;
+
+      if (!onTrack(occ, this.x[i], this.y[i])) {
+        this.kill(i);
+        continue;
+      }
+      const cp = pts[(this.progress[i] + 1) % N_PTS];
+      const dx = cp.x - this.x[i];
+      const dy = cp.y - this.y[i];
+      if (dx * dx + dy * dy < CP_R2) {
+        this.progress[i]++;
+        this.stall[i] = 0;
+        if (this.progress[i] >= LAPS * N_PTS) {
+          this.finished[i] = 1;
+          this.kill(i);
+          continue;
+        }
+      } else if (++this.stall[i] > STALL) {
+        this.kill(i);
+      }
+    }
+    return this.aliveCount === 0;
+  }
+
+  score(i) {
+    return this.progress[i];
+  }
+
+  inputOf(i) {
+    return this.inputs[i];
+  }
+
+  // Progres mendominasi; bonus kecepatan rata-rata dan bonus finish mendorong lap yang cepat
+  fitness(i) {
+    const p = this.progress[i];
+    const avgSpeed = this.frames[i] ? this.speedSum[i] / this.frames[i] / MAX_SPEED : 0;
+    return p * 10 + p * avgSpeed * 3 + (this.finished[i] ? 500 : 0);
+  }
+
+  leader() {
+    let best = -1;
+    for (let i = 0; i < this.n; i++) {
+      if (this.alive[i] && (best < 0 || this.progress[i] > this.progress[best])) best = i;
+    }
+    if (best >= 0) return best;
+    let b = 0;
+    for (let i = 1; i < this.n; i++) if (this.progress[i] > this.progress[b]) b = i;
+    return b;
+  }
+
+  // Lintasan statis → digambar sekali ke layer offscreen, lalu cukup drawImage tiap frame
+  // Dibangun pada resolusi render saat ini supaya tetap tajam di layar high-DPI
+  buildTrackLayer(scale) {
+    const pw = Math.round(W * scale);
+    const ph = Math.round(H * scale);
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(pw, ph) : document.createElement('canvas');
+    c.width = pw;
+    c.height = ph;
+    const g = c.getContext('2d');
+    g.scale(scale, scale);
+    this.trackScale = scale;
+    const { pts } = this.track;
+    g.fillStyle = '#0f1d17';
+    g.fillRect(0, 0, W, H);
+    const path = () => {
+      g.beginPath();
+      pts.forEach((p, k) => (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+      g.closePath();
+    };
+    g.lineJoin = 'round';
+    path();
+    g.strokeStyle = '#c94b4b';
+    g.lineWidth = HALF * 2 + 6;
+    g.stroke();
+    path();
+    g.strokeStyle = '#e8e8e8';
+    g.setLineDash([10, 10]);
+    g.stroke();
+    g.setLineDash([]);
+    path();
+    g.strokeStyle = '#2a3442';
+    g.lineWidth = HALF * 2;
+    g.stroke();
+    path();
+    g.strokeStyle = 'rgba(255,255,255,0.18)';
+    g.lineWidth = 2;
+    g.setLineDash([12, 14]);
+    g.stroke();
+    g.setLineDash([]);
+    const a = pts[0];
+    const b = pts[1];
+    const ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+    g.strokeStyle = '#fff';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(a.x - Math.cos(ang) * HALF, a.y - Math.sin(ang) * HALF);
+    g.lineTo(a.x + Math.cos(ang) * HALF, a.y + Math.sin(ang) * HALF);
+    g.stroke();
+    this.trackLayer = c;
+  }
+
+  drawCar(ctx, i, color) {
+    ctx.save();
+    ctx.translate(this.x[i], this.y[i]);
+    ctx.rotate(this.angle[i]);
+    ctx.fillStyle = color;
+    ctx.fillRect(-9, -5, 18, 10);
+    ctx.restore();
+  }
+
+  render(ctx, leader) {
+    const scale = this.renderScale || 1;
+    if (!this.trackLayer || this.trackScale !== scale) this.buildTrackLayer(scale);
+    ctx.drawImage(this.trackLayer, 0, 0, W, H);
+
+    // Semua ghost sebagai poligon dalam SATU path → satu draw call (tanpa save/restore per mobil)
+    let drawn = 0;
+    ctx.fillStyle = 'rgba(122,162,255,0.35)';
+    ctx.beginPath();
+    for (let i = 0; i < this.n && drawn < this.maxGhosts; i++) {
+      if (!this.alive[i] || i === leader) continue;
+      const c = Math.cos(this.angle[i]);
+      const s = Math.sin(this.angle[i]);
+      const x = this.x[i];
+      const y = this.y[i];
+      ctx.moveTo(x + c * 9 - s * 5, y + s * 9 + c * 5);
+      ctx.lineTo(x + c * 9 + s * 5, y + s * 9 - c * 5);
+      ctx.lineTo(x - c * 9 + s * 5, y - s * 9 - c * 5);
+      ctx.lineTo(x - c * 9 - s * 5, y - s * 9 + c * 5);
+      ctx.closePath();
+      drawn++;
+    }
+    ctx.fill();
+
+    if (this.alive[leader]) {
+      const inp = this.inputs[leader];
+      ctx.strokeStyle = 'rgba(255,210,80,0.7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let r = 0; r < RAY_ANG.length; r++) {
+        const d = (1 - inp[r]) * RAY_LEN;
+        const a = this.angle[leader] + RAY_ANG[r];
+        ctx.moveTo(this.x[leader], this.y[leader]);
+        ctx.lineTo(this.x[leader] + Math.cos(a) * d, this.y[leader] + Math.sin(a) * d);
+      }
+      ctx.stroke();
+      this.drawCar(ctx, leader, '#ffd250');
+    }
+
+    const p = this.progress[leader];
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.fillText(`Mobil #${leader} · lap ${Math.min(LAPS, Math.floor(p / N_PTS) + 1)}/${LAPS} · checkpoint ${p}`, 10, 22);
+  }
+}

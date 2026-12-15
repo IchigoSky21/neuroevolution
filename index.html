@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neuroevolution Playground — NEAT: Flappy, Snake &amp; Car</title>
+    <meta name="description" content="Agen Flappy, Snake, dan mobil balap belajar sendiri dengan NEAT (NeuroEvolution of Augmenting Topologies). Tanpa dataset, langsung di browser." />
+    <meta name="theme-color" content="#0b1017" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧬%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-game="flappy">
+    <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+    <noscript><div class="error-banner">Aplikasi ini butuh JavaScript aktif.</div></noscript>
+    <header class="top">
+      <div class="brand">
+        <h1>Neuroevolution Playground</h1>
+        <p>NEAT: bobot <em>dan</em> struktur neural network berevolusi sendiri. Tanpa dataset, tanpa backprop.</p>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Pilih game">
+        <button class="tab" role="tab" data-game="flappy" aria-selected="true">🐤 Flappy</button>
+        <button class="tab" role="tab" data-game="snake" aria-selected="false">🐍 Snake</button>
+        <button class="tab" role="tab" data-game="car" aria-selected="false">🏎️ Car</button>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <section class="stage">
+        <div class="canvas-wrap"><canvas id="game" width="480" height="640" aria-label="Arena game"></canvas></div>
+        <div class="controls">
+          <button id="btnPause" class="btn" aria-pressed="false">⏸ Jeda</button>
+          <label class="speed">
+            Speed
+            <input id="speed" type="range" min="1" max="50" value="1" />
+            <output id="speedVal">×1</output>
+          </label>
+          <label class="toggle" title="Simulasi secepat mungkin dalam batas waktu per frame">
+            <input id="turbo" type="checkbox" /> Turbo
+          </label>
+          <label class="toggle lite" title="Kurangi resolusi grafik, jumlah agen yang digambar, dan populasi default — untuk HP/laptop lemah">
+            <input id="lite" type="checkbox" /> Mode hemat <small id="liteHint"></small>
+          </label>
+        </div>
+        <p id="gameInfo" class="info"></p>
+      </section>
+
+      <aside class="panel">
+        <div class="stats">
+          <div><span>Generasi</span><b id="stGen">1</b></div>
+          <div><span>Hidup</span><b id="stAlive">–</b></div>
+          <div><span>Skor kini</span><b id="stScore">0</b></div>
+          <div><span>Skor terbaik</span><b id="stBestScore">0</b></div>
+          <div><span>Species</span><b id="stSpecies">–</b></div>
+          <div title="Jumlah neuron hidden · koneksi aktif milik agen terdepan"><span>Hidden · koneksi</span><b id="stNet">–</b></div>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Fitness per generasi</h2>
+            <label class="toggle small"><input id="logScale" type="checkbox" /> Skala log</label>
+          </div>
+          <canvas id="chart" class="chart"></canvas>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Topologi agen terdepan</h2>
+            <span class="legend"><i class="pos"></i>+ <i class="neg"></i>− <i class="hid"></i>hidden</span>
+          </div>
+          <canvas id="net" class="net"></canvas>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Komposisi species</h2>
+          </div>
+          <canvas id="species" class="species"></canvas>
+        </section>
+
+        <details class="card">
+          <summary><h2>Hyperparameter NEAT</h2></summary>
+          <div class="form">
+            <label>Populasi <input id="hpPop" type="number" min="10" max="1000" step="10" inputmode="numeric" /></label>
+            <label>Mutasi bobot (σ) <input id="hpWeight" type="number" min="0.05" max="3" step="0.05" inputmode="decimal" /></label>
+            <label>Tambah neuron (p) <input id="hpAddNode" type="number" min="0" max="0.5" step="0.01" inputmode="decimal" /></label>
+            <label>Tambah koneksi (p) <input id="hpAddConn" type="number" min="0" max="0.5" step="0.01" inputmode="decimal" /></label>
+            <label>Target species <input id="hpSpecies" type="number" min="1" max="30" step="1" inputmode="numeric" /></label>
+          </div>
+          <p id="restartNote" class="note" hidden>Populasi berubah → klik <b>Terapkan &amp; restart</b>. Parameter lain berlaku langsung.</p>
+          <p id="popWarn" class="note" hidden>Mode hemat aktif: populasi &gt; 200 bisa terasa berat di perangkat ini.</p>
+          <div class="row">
+            <button id="btnApply" class="btn primary">Terapkan &amp; restart</button>
+            <button id="btnDefaults" class="btn">Default</button>
+          </div>
+          <p id="hpMsg" class="msg" role="status"></p>
+        </details>
+
+        <section class="card">
+          <h2>Genome terbaik</h2>
+          <div class="row wrap">
+            <button id="btnSave" class="btn">💾 Simpan</button>
+            <button id="btnLoad" class="btn">📂 Muat</button>
+            <button id="btnExport" class="btn">⬇ Export JSON</button>
+            <label class="btn file">⬆ Import JSON <input id="fileImport" type="file" accept="application/json,.json" /></label>
+          </div>
+          <p id="genomeMsg" class="msg" role="status"></p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      Canvas + JavaScript murni, tanpa dependency. <kbd>Space</kbd> untuk jeda.
+    </footer>
+
+    <script type="module" src="js/main.js"></script>
+    <script>
+      // Kalau modul gagal dimuat (paling sering: dibuka langsung via file://), tampilkan penjelasan
+      setTimeout(function () {
+        if (window.__neuroReady) return;
+        var el = document.getElementById('errorBanner');
+        el.textContent = location.protocol === 'file:'
+          ? 'Gagal memuat modul JavaScript karena halaman dibuka langsung dari file. Jalankan lewat server lokal (npx serve . / python -m http.server) atau GitHub Pages.'
+          : 'Gagal memuat modul JavaScript. Pastikan folder js/ ikut ter-upload dan browser kamu cukup baru.';
+        el.hidden = false;
+      }, 2500);
+    </script>
+  </body>
+</html>
