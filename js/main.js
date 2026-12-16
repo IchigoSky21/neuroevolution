@@ -159,6 +159,7 @@ function switchGame(game) {
   // set ukuran logis dulu supaya aspect ratio CSS benar sebelum mengukur clientWidth
   gameCanvas.width = active.env.width;
   gameCanvas.height = active.env.height;
+  gameCanvas.parentElement.style.setProperty('--ar', String(active.env.width / active.env.height));
   sizeGameCanvas();
   document.body.dataset.game = game;
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.game === game)));

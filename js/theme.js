@@ -77,6 +77,16 @@ export function drawGraticule(g, w, h, div) {
 // Label HUD kecil di dalam layar: pasangan [label, nilai] dengan jarak tetap, tanpa pemisah titik
 export function drawHud(ctx, x, y, pairs) {
   ctx.textBaseline = 'alphabetic';
+  // Ukur dulu, lalu beri latar gelap supaya teks tetap terbaca walau tertimpa pipa/lintasan
+  let w = 0;
+  for (const [label, value] of pairs) {
+    ctx.font = font(10, 500);
+    w += ctx.measureText(label).width + 6;
+    ctx.font = font(13, 500);
+    w += ctx.measureText(value).width + 18;
+  }
+  ctx.fillStyle = 'rgba(6,11,8,0.82)';
+  ctx.fillRect(x - 8, y - 17, w - 18 + 16, 24);
   let cx = x;
   for (const [label, value] of pairs) {
     ctx.font = font(10, 500);
